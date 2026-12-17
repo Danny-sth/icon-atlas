@@ -27,9 +27,7 @@ export const PACKS = [
   },
   { id: 'flat-color-icons', package: '@iconify-json/flat-color-icons', name: 'Flat Color', colored: true },
   { id: 'catppuccin', package: '@iconify-json/catppuccin', name: 'Catppuccin', colored: true },
-  { id: 'glyphs-poly', package: '@iconify-json/glyphs-poly', name: 'Glyphs Poly', colored: true },
   { id: 'streamline-kameleon-color', package: '@iconify-json/streamline-kameleon-color', name: 'Kameleon', colored: true },
-  { id: 'streamline-plump-color', package: '@iconify-json/streamline-plump-color', name: 'Plump', colored: true },
   { id: 'streamline-stickies-color', package: '@iconify-json/streamline-stickies-color', name: 'Stickies', colored: true },
   { id: 'pixelarticons', package: '@iconify-json/pixelarticons', name: 'Pixel Art', colored: false },
   {

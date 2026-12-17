@@ -1,6 +1,6 @@
 {
   "name": "icon-atlas",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Curated icons for files and folders in Obsidian.",
   "main": "main.js",
   "scripts": {
@@ -24,14 +24,12 @@
     "@iconify-json/flat-color-icons": "^1.2.3",
     "@iconify-json/fluent-color": "^1.2.21",
     "@iconify-json/fluent-emoji-flat": "^1.2.6",
-    "@iconify-json/glyphs-poly": "^1.2.0",
     "@iconify-json/material-icon-theme": "^1.2.78",
     "@iconify-json/ph": "^1.2.2",
     "@iconify-json/pixelarticons": "^1.2.10",
     "@iconify-json/simple-icons": "^1.2.107",
     "@iconify-json/solar": "^1.2.18",
     "@iconify-json/streamline-kameleon-color": "^1.2.3",
-    "@iconify-json/streamline-plump-color": "^1.2.2",
     "@iconify-json/streamline-stickies-color": "^1.2.2",
     "@iconify-json/tabler": "^1.2.52",
     "@iconify/types": "^2.0.0",

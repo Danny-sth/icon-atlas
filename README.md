@@ -1,7 +1,7 @@
 # Icon Atlas
 
 Icons for files and folders in [Obsidian](https://obsidian.md), from a curated collection of
-over 22,000 icons. Folders and file types get fitting icons on their own; anything else you
+over 20,000 icons. Folders and file types get fitting icons on their own; anything else you
 pick yourself, with a color if you like. Everything is bundled: no downloads, no network.
 
 ![A vault where every folder and attachment has an icon](docs/screenshots/vault.png)
@@ -26,7 +26,7 @@ pick yourself, with a color if you like. Everything is bundled: no downloads, no
   instantly and draws icons as you scroll.
 - **Desktop and mobile.**
 
-![Six of the packs: Catppuccin, Glyphs Poly, Kameleon, Plump, Stickies and Pixelarticons](docs/screenshots/packs.png)
+![Four of the packs: Catppuccin, Kameleon, Stickies and Pixelarticons](docs/screenshots/packs.png)
 
 | Picking an icon | On mobile |
 |---|---|
@@ -34,7 +34,7 @@ pick yourself, with a color if you like. Everything is bundled: no downloads, no
 
 ## The collection
 
-Fourteen packs, chosen for the quality of their drawing and for how well they sit next to
+Twelve packs, chosen for the quality of their drawing and for how well they sit next to
 text at a small size. Bigger is not better here: no pack is included just to raise the count.
 
 | Pack | Icons | Style | License |
@@ -47,9 +47,7 @@ text at a small size. Bigger is not better here: no pack is included just to rai
 | [Fluent Color](https://github.com/microsoft/fluentui-system-icons) | 199 | Colored, with gradients | MIT |
 | [Flat Color](https://github.com/icons8/flat-color-icons) | 329 | Colored, flat | MIT |
 | [Catppuccin](https://github.com/catppuccin/vscode-icons) | 657 | Pastel outlines for folders and file types | MIT |
-| [Glyphs Poly](https://github.com/gorango/glyphs) | 863 | Colored, soft and rounded | MIT |
 | [Kameleon](https://www.streamlinehq.com) | 600 | Colored drawings in round badges | CC BY 4.0 |
-| [Plump](https://www.streamlinehq.com) | 1,000 | Blue duotone, chunky | CC BY 4.0 |
 | [Stickies](https://www.streamlinehq.com) | 200 | Neon stickers | CC BY 4.0 |
 | [Pixelarticons](https://pixelarticons.com) | 1,036 | Pixel art, one color | MIT |
 | [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) | 1,596 | Colored emoji, the same on every device | MIT |

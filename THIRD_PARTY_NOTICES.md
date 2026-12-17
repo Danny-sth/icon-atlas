@@ -18,9 +18,7 @@ Lucide icons are not bundled: they are the ones built into Obsidian.
 | Fluent UI System Color Icons | Microsoft Corporation | [MIT](https://github.com/microsoft/fluentui-system-icons/blob/main/LICENSE) | https://github.com/microsoft/fluentui-system-icons |
 | Flat Color Icons | Icons8 | [MIT](https://opensource.org/license/mit) | https://github.com/icons8/flat-Color-icons |
 | Catppuccin Icons | Catppuccin | [MIT](https://github.com/catppuccin/vscode-icons/blob/main/LICENSE) | https://github.com/catppuccin/vscode-icons |
-| Glyphs Poly | Goran Spasojevic | [MIT](https://github.com/gorango/glyphs/blob/main/license) | https://github.com/gorango/glyphs |
 | Kameleon color icons | Streamline | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://github.com/webalys-hq/streamline-vectors |
-| Plump color icons | Streamline | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://github.com/webalys-hq/streamline-vectors |
 | Stickies color icons | Streamline | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://github.com/webalys-hq/streamline-vectors |
 | Pixelarticons | Gerrit Halfmann | [MIT](https://github.com/halfmage/pixelarticons/blob/master/LICENSE) | https://github.com/halfmage/pixelarticons |
 | Fluent Emoji | Microsoft Corporation | [MIT](https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE) | https://github.com/microsoft/fluentui-emoji |
@@ -33,7 +31,7 @@ Icon Atlas ships the "bold duotone" style without changes to the drawings.
 
 ## Streamline
 
-The Kameleon, Plump and Stickies icons are by [Streamline](https://www.streamlinehq.com) and are
+The Kameleon and Stickies icons are by [Streamline](https://www.streamlinehq.com) and are
 licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
 Icon Atlas ships them without changes to the drawings.
 

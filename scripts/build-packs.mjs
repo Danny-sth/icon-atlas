@@ -128,4 +128,5 @@ writeFileSync(
 for (const pack of built) {
   console.log(`${pack.info.name.padEnd(14)} ${String(pack.info.count).padStart(5)} icons  ${(pack.data.length / 1024).toFixed(0).padStart(5)} KiB`);
 }
-console.log(`total ${built.reduce((sum, pack) => sum + pack.info.count, 0)} icons, ${(built.reduce((sum, pack) => sum + pack.data.length, 0) / 1048576).toFixed(2)} MiB`);
+const packed = built.reduce((sum, pack) => sum + pack.data.length + pack.names.length, 0);
+console.log(`total ${built.reduce((sum, pack) => sum + pack.info.count, 0)} icons, ${(packed / 1048576).toFixed(2)} MiB`);

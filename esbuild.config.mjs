@@ -1,5 +1,6 @@
 import esbuild from "esbuild";
 import process from "process";
+import { statSync } from "node:fs";
 import { builtinModules } from "node:module";
 
 const banner = `/*
@@ -41,8 +42,16 @@ const context = await esbuild.context({
   minify: prod,
 });
 
+// Obsidian Sync's Standard plan does not sync a file over 5 MB, so the bundle stays under it.
+const MAX_BUNDLE_BYTES = 5_000_000;
+
 if (prod) {
   await context.rebuild();
+  const size = statSync("main.js").size;
+  if (size > MAX_BUNDLE_BYTES) {
+    console.error(`main.js is ${size} bytes, over the limit of ${MAX_BUNDLE_BYTES}`);
+    process.exit(1);
+  }
   process.exit(0);
 } else {
   await context.watch();
