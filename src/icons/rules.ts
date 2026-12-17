@@ -110,10 +110,14 @@ function coversKind(target: RuleTarget, isFolder: boolean): boolean {
   return target === 'all' || (target === 'folders') === isFolder;
 }
 
-/** The choice of the first rule that matches, or null. */
-export function firstMatch(rules: readonly IconRule[], subject: RuleSubject): IconChoice | null {
+/** The choice of the first rule that matches and whose choice is accepted, or null. */
+export function firstMatch(
+  rules: readonly IconRule[],
+  subject: RuleSubject,
+  accept: (choice: IconChoice) => boolean = () => true,
+): IconChoice | null {
   for (const rule of rules) {
-    if (matchesRule(rule, subject)) return rule.choice;
+    if (accept(rule.choice) && matchesRule(rule, subject)) return rule.choice;
   }
   return null;
 }
@@ -135,6 +139,17 @@ export function renameInRules(rules: IconRule[], from: string, to: string): bool
     }
   }
   return changed;
+}
+
+/** Appends the rules that are not there yet: same kind, pattern and target. Returns how many were added. */
+export function addMissingRules(into: IconRule[], from: readonly IconRule[]): number {
+  let added = 0;
+  for (const rule of from) {
+    if (into.some((own) => own.kind === rule.kind && own.pattern === rule.pattern && own.target === rule.target)) continue;
+    into.push(rule);
+    added++;
+  }
+  return added;
 }
 
 const TARGET_WORDS: Record<RuleTarget, string> = { all: 'Everything', files: 'Files', folders: 'Folders' };

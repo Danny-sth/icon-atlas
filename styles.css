@@ -31,7 +31,8 @@
 }
 
 .nav-file-title > .icon-atlas-icon,
-.nav-folder-title > .icon-atlas-icon {
+.nav-folder-title > .icon-atlas-icon,
+.tag-pane-tag > .icon-atlas-icon {
   margin-inline-end: var(--size-4-1);
   /* A row aligns its children by text baseline; an icon has none, so it takes the
      height of the first line of the name and sits at the top of the row. */
@@ -50,10 +51,6 @@
   display: none;
 }
 
-.tag-pane-tag > .icon-atlas-icon {
-  margin-inline-end: var(--size-4-1);
-}
-
 /* The icon of a note above its title. */
 .icon-atlas-icon.icon-atlas-title {
   display: flex;
@@ -64,6 +61,11 @@
 
 .icon-atlas-title > .icon-atlas-emoji {
   font-size: calc(var(--icon-atlas-title-size, 2.5em) * 0.875);
+}
+
+/* With the app's own "Show inline title" switched off there is no title to stand above. */
+body:not(.show-inline-title) .icon-atlas-title {
+  display: none;
 }
 
 /* The icon of a linked file, in front of the link: as tall as the text around it. */

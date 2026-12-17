@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeRule, firstMatch, matchesRule, needsNoteFacts, renameInRules, type IconRule, type RuleSubject } from './rules';
+import { addMissingRules, describeRule, firstMatch, matchesRule, needsNoteFacts, renameInRules, type IconRule, type RuleSubject } from './rules';
 
 const choice = { icon: 'tabler:star' };
 
@@ -151,5 +151,17 @@ describe('describeRule', () => {
     expect(describeRule(rule('name', '*.pdf', 'files'))).toBe('Files named “*.pdf”');
     expect(describeRule(rule('tag', '#book'))).toBe('Notes tagged #book');
     expect(describeRule(rule('property', 'status=done'))).toBe('Notes with property “status=done”');
+  });
+});
+
+describe('addMissingRules', () => {
+  it('appends the rules that are not there yet and keeps the ones that are', () => {
+    const own: IconRule[] = [{ kind: 'name', pattern: '*.pdf', target: 'files', choice: { icon: 'lucide:a' } }];
+    const added = addMissingRules(own, [
+      { kind: 'name', pattern: '*.pdf', target: 'files', choice: { icon: 'lucide:b' } },
+      { kind: 'name', pattern: '*.pdf', target: 'all', choice: { icon: 'lucide:c' } },
+    ]);
+    expect(added).toBe(1);
+    expect(own.map((rule) => rule.choice.icon)).toEqual(['lucide:a', 'lucide:c']);
   });
 });

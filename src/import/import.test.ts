@@ -66,6 +66,38 @@ describe('convertIconize', () => {
   });
 });
 
+describe('convertIconize rules', () => {
+  const rulesOf = (rules: unknown[]) => convertIconize({ settings: { rules } }, lookup);
+
+  it('turns a rule into a rule on the name, in Iconize’s order', () => {
+    const found = rulesOf([
+      { rule: '\\.pdf$', icon: 'LiBook', order: 2, for: 'files', color: '#ff0000' },
+      { rule: '^Meeting', icon: 'LiHome', order: 1 },
+    ]);
+    expect(found.rules).toEqual([
+      { kind: 'name', pattern: '/^Meeting/', target: 'all', choice: { icon: 'lucide:home' } },
+      { kind: 'name', pattern: '/\\.pdf$/', target: 'files', choice: { icon: 'lucide:book', color: '#ff0000' } },
+    ]);
+    expect(found.skipped).toBe(0);
+  });
+
+  it('reads text that is no regular expression as a piece of the name', () => {
+    expect(rulesOf([{ rule: 'draft (', icon: 'LiBook', order: 0, for: 'folders' }]).rules).toEqual([
+      { kind: 'name', pattern: '*draft (*', target: 'folders', choice: { icon: 'lucide:book' } },
+    ]);
+  });
+
+  it('counts rules on the whole path, with an unknown icon, or of an unexpected shape', () => {
+    const found = rulesOf([{ rule: 'a/b', icon: 'LiBook', order: 0, useFilePath: true }, { rule: 'x', icon: 'SiGithub', order: 0 }, 7]);
+    expect(found.rules).toEqual([]);
+    expect(found.skipped).toBe(3);
+  });
+
+  it('does not take a longer prefix for a shorter one', () => {
+    expect(convertIconize({ a: 'LibHome', b: 'Li' }, lookup)).toMatchObject({ icons: {}, skipped: 2 });
+  });
+});
+
 describe('convertIconic', () => {
   it('reads files, tags and properties', () => {
     const result = convertIconic({

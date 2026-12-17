@@ -17,6 +17,7 @@ const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
  */
 export class IconCatalog {
   private lucideNames: string[] | null = null;
+  private lucideSet: Set<string> | null = null;
 
   constructor(
     private readonly library: IconLibrary,
@@ -49,6 +50,16 @@ export class IconCatalog {
       .map((id) => id.slice(LUCIDE_APP_PREFIX.length))
       .sort();
     return this.lucideNames;
+  }
+
+  /** Whether `draw` has something to show for the id. */
+  has(id: string): boolean {
+    const parts = splitIconId(id);
+    if (!parts) return false;
+    if (parts.pack === EMOJI_PACK) return true;
+    if (parts.pack === LUCIDE) return (this.lucideSet ??= new Set(this.namesOf(LUCIDE))).has(parts.name);
+    if (parts.pack === CUSTOM_PACK) return this.custom.has(parts.name);
+    return this.library.has(id);
   }
 
   /** A colored icon carries its own palette and is not tinted. */

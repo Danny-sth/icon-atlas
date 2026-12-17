@@ -23,17 +23,48 @@ function linkIcon(catalog: IconCatalog, choice: IconChoice): HTMLElement | null 
   return icon;
 }
 
-/** Puts the icon of the linked file in front of each internal link of the reading view. */
+/** A rendered link remembers the note it stands in, which is what its target is resolved against. */
+const SOURCE_ATTRIBUTE = 'data-icon-atlas-source';
+const RENDERED_LINK_SELECTOR = `a.internal-link[${SOURCE_ATTRIBUTE}]`;
+
+function decorateRenderedLink(catalog: IconCatalog, sources: LinkSources, link: HTMLElement): void {
+  const href = link.dataset.href;
+  const sourcePath = link.getAttribute(SOURCE_ATTRIBUTE) ?? '';
+  const choice = sources.enabled() && href !== undefined ? sources.ofLink(getLinkpath(href), sourcePath) : null;
+  const key = choice ? choiceKey(choice) : undefined;
+  const present = link.querySelector<HTMLElement>(`:scope > .${LINK_ICON_CLASS}`);
+  if (present?.dataset.key === key) return;
+  present?.remove();
+  const icon = choice ? linkIcon(catalog, choice) : null;
+  if (!icon) return;
+  icon.dataset.key = key;
+  link.prepend(icon);
+}
+
+/**
+ * Puts the icon of the linked file in front of each internal link of rendered Markdown:
+ * the reading view, and the embeds, callouts and tables of the editor.
+ */
 export function linkPostProcessor(catalog: IconCatalog, sources: LinkSources): MarkdownPostProcessor {
   return (element, context) => {
-    if (!sources.enabled()) return;
     element.querySelectorAll<HTMLElement>('a.internal-link').forEach((link) => {
-      const href = link.dataset.href;
-      const choice = href === undefined ? null : sources.ofLink(getLinkpath(href), context.sourcePath);
-      const icon = choice ? linkIcon(catalog, choice) : null;
-      if (icon) link.prepend(icon);
+      link.setAttribute(SOURCE_ATTRIBUTE, context.sourcePath);
+      decorateRenderedLink(catalog, sources, link);
     });
   };
+}
+
+/** Brings the icons of the rendered links under `root` up to date. */
+export function refreshRenderedLinks(catalog: IconCatalog, sources: LinkSources, root: ParentNode): void {
+  root.querySelectorAll<HTMLElement>(RENDERED_LINK_SELECTOR).forEach((link) => decorateRenderedLink(catalog, sources, link));
+}
+
+/** Takes the icons of the rendered links under `root` away. */
+export function clearRenderedLinks(root: ParentNode): void {
+  root.querySelectorAll<HTMLElement>(RENDERED_LINK_SELECTOR).forEach((link) => {
+    link.querySelector(`:scope > .${LINK_ICON_CLASS}`)?.remove();
+    link.removeAttribute(SOURCE_ATTRIBUTE);
+  });
 }
 
 class LinkIconWidget extends WidgetType {

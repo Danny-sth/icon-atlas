@@ -48,6 +48,10 @@ export class CustomIcons {
     return [...this.files.keys()].sort();
   }
 
+  has(name: string): boolean {
+    return this.files.has(name);
+  }
+
   /** A drawing takes the text color and can be tinted; a picture cannot. */
   isPicture(name: string): boolean {
     return this.files.has(name) && !this.drawings.has(name);

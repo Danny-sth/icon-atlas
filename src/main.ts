@@ -7,7 +7,7 @@ import { IconCatalog } from './icons/IconCatalog';
 import { IconLibrary } from './icons/IconLibrary';
 import { IconStore } from './icons/IconStore';
 import { resolveIcon, type IconSources } from './icons/resolve';
-import { needsNoteFacts, renameInRules } from './icons/rules';
+import { addMissingRules, needsNoteFacts, renameInRules } from './icons/rules';
 import { tagChoice, tagKey } from './icons/tags';
 import type { IconChoice } from './icons/types';
 import { formatIconValue, parseChoice } from './icons/value';
@@ -19,7 +19,7 @@ import { IconAtlasSettingTab } from './settingsTab';
 import { bookmarkTargets, type BookmarkItem, type BookmarkTarget } from './ui/bookmarks';
 import { IconPickerModal } from './ui/IconPickerModal';
 import { KeySuggestModal } from './ui/KeySuggestModal';
-import { linkExtension, linkPostProcessor, type LinkSources } from './ui/links';
+import { clearRenderedLinks, linkExtension, linkPostProcessor, refreshRenderedLinks, type LinkSources } from './ui/links';
 import { RowDecorator } from './ui/RowDecorator';
 import { bookmarkRows, explorerRows, notePropertyRows, propertyListRows, tagRows, type RowSources } from './ui/rows';
 import { TabDecorator } from './ui/TabDecorator';
@@ -55,6 +55,7 @@ export default class IconAtlasPlugin extends Plugin {
   private tabs!: TabDecorator;
   private titles!: TitleDecorator;
   private settingTab!: IconAtlasSettingTab;
+  private linkSources!: LinkSources;
   /** Grows with every change that can alter an icon; link decorations compare it to know they are stale. */
   private revision = 0;
   private bookmarks: Map<string, BookmarkTarget> | null = null;
@@ -77,6 +78,7 @@ export default class IconAtlasPlugin extends Plugin {
       if (isFolder) return this.data.autoFolders ? autoFolderIcon(AUTO_TABLES, path) : null;
       return this.data.autoFiles ? autoFileIcon(AUTO_TABLES, path) : null;
     },
+    exists: (icon) => this.catalog.has(icon),
   };
 
   async onload(): Promise<void> {
@@ -100,7 +102,7 @@ export default class IconAtlasPlugin extends Plugin {
     this.tabs = new TabDecorator(this.app, this.catalog, (path) => (this.data.showInTabs ? this.iconFor(path, false) : null));
     this.titles = new TitleDecorator(this.app, this.catalog, (path) => (this.data.showInTitle ? this.iconFor(path, false) : null));
 
-    const linkSources: LinkSources = {
+    this.linkSources = {
       enabled: () => this.data.showInLinks,
       ofLink: (linkpath, sourcePath) => {
         const file = this.app.metadataCache.getFirstLinkpathDest(linkpath, sourcePath);
@@ -108,16 +110,19 @@ export default class IconAtlasPlugin extends Plugin {
       },
       revision: () => this.revision,
     };
-    this.registerMarkdownPostProcessor(linkPostProcessor(this.catalog, linkSources));
-    this.registerEditorExtension(linkExtension(this.catalog, linkSources));
+    this.registerMarkdownPostProcessor(linkPostProcessor(this.catalog, this.linkSources));
+    this.registerEditorExtension(linkExtension(this.catalog, this.linkSources));
 
     this.settingTab = new IconAtlasSettingTab(this.app, this);
     this.addSettingTab(this.settingTab);
     this.addCommands();
     this.registerEvents();
+    // Switched on in a running app, the plugin finds notes already rendered without it.
+    const lateStart = this.app.workspace.layoutReady;
     this.app.workspace.onLayoutReady(async () => {
       this.onLayoutChange();
       await this.reloadCustomIcons();
+      if (lateStart) this.rerenderReadingViews();
     });
   }
 
@@ -125,6 +130,7 @@ export default class IconAtlasPlugin extends Plugin {
     for (const decorator of Object.values(this.rows)) decorator.detach();
     this.tabs.detach();
     this.titles.detach();
+    this.app.workspace.iterateAllLeaves((leaf) => clearRenderedLinks(leaf.view.containerEl));
   }
 
   /** Another device, or a sync tool, replaced data.json. */
@@ -138,10 +144,6 @@ export default class IconAtlasPlugin extends Plugin {
   async saveAndRefresh(): Promise<void> {
     await this.saveData(this.data);
     this.refresh();
-    // A reading view draws its links once; it is drawn again to pick the change up.
-    this.app.workspace.iterateAllLeaves((leaf) => {
-      if (leaf.view instanceof MarkdownView && leaf.view.getMode() === 'preview') leaf.view.previewMode.rerender(true);
-    });
   }
 
   /** Reads the icons folder anew and redraws. */
@@ -170,9 +172,12 @@ export default class IconAtlasPlugin extends Plugin {
       pluginId === ICONIC_ID ? convertIconic(stored) : convertIconize(stored, nameLookup((pack) => this.catalog.namesOf(pack)));
     const added =
       addMissing(this.data.icons, found.icons) + addMissing(this.data.tags, found.tags) + addMissing(this.data.properties, found.properties);
+    const rules = addMissingRules(this.data.rules, found.rules);
     await this.saveAndRefresh();
-    const skipped = found.skipped === 0 ? '' : ` ${found.skipped.toLocaleString()} had an icon that has no counterpart here.`;
-    new Notice(`Imported ${added.toLocaleString()} icons.${skipped}`);
+    this.settingTab.update();
+    const withRules = rules === 0 ? '' : ` and ${rules.toLocaleString()} rules`;
+    const skipped = found.skipped === 0 ? '' : ` ${found.skipped.toLocaleString()} had no counterpart here.`;
+    new Notice(`Imported ${added.toLocaleString()} icons${withRules}.${skipped}`);
   }
 
   private async loadStored(): Promise<void> {
@@ -238,6 +243,12 @@ export default class IconAtlasPlugin extends Plugin {
     this.registerEvent(metadataCache.on('changed', () => redraw()));
   }
 
+  private rerenderReadingViews(): void {
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      if (leaf.view instanceof MarkdownView) leaf.view.previewMode.rerender(true);
+    });
+  }
+
   private onLayoutChange(): void {
     const { workspace } = this.app;
     for (const decorator of Object.values(this.rows)) decorator.prune();
@@ -261,6 +272,8 @@ export default class IconAtlasPlugin extends Plugin {
     this.titles.refresh();
     // Makes every editor run its extensions again, which is when the link icons notice the new revision.
     this.app.workspace.updateOptions();
+    // Rendered Markdown draws its links once; their icons are brought up to date in place.
+    this.app.workspace.iterateAllLeaves((leaf) => refreshRenderedLinks(this.catalog, this.linkSources, leaf.view.containerEl));
   }
 
   /** The icon shown for a path, or none. */

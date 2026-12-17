@@ -1,3 +1,4 @@
+import type { IconRule } from '../icons/rules';
 import type { IconChoice } from '../icons/types';
 
 /** Finds an icon of a pack by its name with case and separators removed, as other plugins spell names their own way. */
@@ -31,12 +32,13 @@ export interface Imported {
   icons: Record<string, IconChoice>;
   tags: Record<string, IconChoice>;
   properties: Record<string, IconChoice>;
+  rules: IconRule[];
   /** Entries whose icon has no counterpart here. */
   skipped: number;
 }
 
 export function emptyImport(): Imported {
-  return { icons: {}, tags: {}, properties: {}, skipped: 0 };
+  return { icons: {}, tags: {}, properties: {}, rules: [], skipped: 0 };
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

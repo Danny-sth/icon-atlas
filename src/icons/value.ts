@@ -1,4 +1,5 @@
 import { THEME_COLORS } from './color';
+import { CUSTOM_PACK } from './custom';
 import { iconId, splitIconId } from './IconLibrary';
 import type { IconChoice } from './types';
 
@@ -32,13 +33,20 @@ export function parseIconValue(value: unknown): string | null {
   const text = value.trim();
   if (text === '') return null;
   if (isEmoji(text)) return iconId(EMOJI_PACK, text);
-  if (splitIconId(text)) return text;
+  const parts = splitIconId(text);
+  if (parts) return named(parts.pack, parts.name);
   const slash = text.indexOf(PROPERTY_SEPARATOR);
-  if (slash > 0 && slash < text.length - 1) return iconId(text.slice(0, slash), text.slice(slash + 1));
-  if (text.startsWith(APP_ICON_PREFIX) && text.length > APP_ICON_PREFIX.length) {
-    return iconId('lucide', text.slice(APP_ICON_PREFIX.length));
+  if (slash > 0 && slash < text.length - 1) return named(text.slice(0, slash), text.slice(slash + 1));
+  if (text.toLowerCase().startsWith(APP_ICON_PREFIX) && text.length > APP_ICON_PREFIX.length) {
+    return named('lucide', text.slice(APP_ICON_PREFIX.length));
   }
   return null;
+}
+
+/** Names of packs and of their icons are lower case; only a file of the user's own keeps the case of its name. */
+function named(pack: string, name: string): string {
+  const ownPack = pack.toLowerCase();
+  return iconId(ownPack, ownPack === CUSTOM_PACK ? name : name.toLowerCase());
 }
 
 /** Reads a color written by hand: a theme color name or a six-digit hex value. */

@@ -89,7 +89,8 @@ or an emoji. The pack comes first, then the name of the icon, as the picker show
 hover over an icon. A color goes into `icon-color`: `red`, `orange`, `yellow`, `green`, `cyan`,
 `blue`, `purple`, `pink`, or a hex value such as `#7c3aed`. To have the picker write these
 properties for you, switch on **Save picked icons to the note** in the settings. The name of
-the property can be changed there too.
+the property can be changed there too. A name that no pack has is passed over, and the note
+gets the icon it would have had without the property.
 
 **Rules.** In the settings, under **Rules**, add a rule and choose what it looks at:
 
@@ -120,8 +121,11 @@ follows the theme and can be tinted. Scripts inside an SVG are removed before it
 
 **Coming from Iconize or Iconic.** In the settings, under **Import**, press the button for
 the plugin you used. Iconize: icons from Lucide, Tabler and Feather, and emoji, are matched
-by name. Iconic: icons of files, folders, tags and properties are copied. The import adds to
-what you have here and never replaces an icon you already picked.
+by name, and its custom rules become rules on the name here; a rule on the whole path has no
+counterpart and is left out. Iconic: icons of files, folders, tags and properties are copied.
+The import adds to what you have here and never replaces an icon you already picked, so it is
+safe to run twice. The message at the end says how many icons had no counterpart. Afterwards
+disable the other plugin and restart Obsidian, or its icons stay on screen next to these.
 
 ## Installing
 

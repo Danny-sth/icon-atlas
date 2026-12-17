@@ -1,7 +1,7 @@
 {
   "id": "icon-atlas",
   "name": "Icon Atlas",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "minAppVersion": "1.13.0",
   "description": "Icons for files and folders from a curated collection of over 20,000 icons in twelve packs. Folders and file types get fitting icons automatically. Everything is bundled and works offline.",
   "author": "Denis Kudinov",

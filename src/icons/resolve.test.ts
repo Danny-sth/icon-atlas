@@ -11,6 +11,7 @@ function sources(over: Partial<IconSources> & { pickedAt?: Record<string, IconCh
     subject: (path, isFolder) => ({ path, isFolder, tags: [], properties: {} }),
     inherit: false,
     automatic: () => null,
+    exists: () => true,
     ...over,
   };
 }
@@ -76,5 +77,23 @@ describe('resolveIcon', () => {
 
   it('does not inherit when inheritance is off', () => {
     expect(resolveIcon(sources({ pickedAt: { Work: picked } }), 'Work/plan.md', false)).toBeNull();
+  });
+
+  it('passes over an icon that does not exist, at every step', () => {
+    const all = sources({
+      ofNote: () => note,
+      pickedAt: { 'Daily/a.md': picked, Daily: { icon: 'a:folder' } },
+      rules: [
+        { kind: 'folder', pattern: 'Daily', target: 'all', choice: { icon: 'a:gone' } },
+        { kind: 'folder', pattern: 'Daily', target: 'all', choice: ruled },
+      ],
+      inherit: true,
+      automatic: () => 'a:auto',
+    });
+    const without = (...gone: string[]): IconSources => ({ ...all, exists: (icon) => !gone.includes(icon) });
+    expect(resolveIcon(without('a:note'), 'Daily/a.md', false)).toBe(picked);
+    expect(resolveIcon(without('a:note', 'a:picked', 'a:gone'), 'Daily/a.md', false)).toBe(ruled);
+    expect(resolveIcon(without('a:note', 'a:picked', 'a:gone', 'a:ruled'), 'Daily/a.md', false)).toEqual({ icon: 'a:folder' });
+    expect(resolveIcon(without('a:note', 'a:picked', 'a:gone', 'a:ruled', 'a:folder'), 'Daily/a.md', false)).toEqual({ icon: 'a:auto' });
   });
 });

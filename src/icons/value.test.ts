@@ -12,6 +12,12 @@ describe('parseIconValue', () => {
     expect(parseIconValue('custom/brands/acme.svg')).toBe('custom:brands/acme.svg');
   });
 
+  it('reads names whatever their case, but keeps the case of the user’s own files', () => {
+    expect(parseIconValue('TABLER/Book')).toBe('tabler:book');
+    expect(parseIconValue('Lucide-Rocket')).toBe('lucide:rocket');
+    expect(parseIconValue('Custom/Brands/Acme.svg')).toBe('custom:Brands/Acme.svg');
+  });
+
   it('reads the app’s own icon names', () => {
     expect(parseIconValue('lucide-book-open')).toBe('lucide:book-open');
   });
