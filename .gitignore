@@ -1,0 +1,8 @@
+node_modules/
+main.js
+main.js.map
+src/generated/
+.idea/
+.vscode/
+.DS_Store
+.claude/

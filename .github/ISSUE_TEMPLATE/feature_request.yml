@@ -1,0 +1,16 @@
+name: Feature request
+description: An idea, an icon pack worth adding, or a folder name that deserves an automatic icon
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: The situation, not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: For an icon pack, give its name, where it lives and its license.

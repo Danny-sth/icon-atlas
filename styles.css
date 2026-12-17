@@ -1,0 +1,150 @@
+/* An icon next to a name: in the file explorer and in a tab header. */
+.icon-atlas-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.icon-atlas-icon > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.icon-atlas-icon.is-tinted {
+  color: var(--icon-atlas-color);
+}
+
+.nav-file-title > .icon-atlas-icon,
+.nav-folder-title > .icon-atlas-icon {
+  margin-inline-end: var(--size-4-1);
+  /* A row aligns its children by text baseline; an icon has none, so it takes the
+     height of the first line of the name and sits at the top of the row. */
+  align-self: flex-start;
+  height: calc(var(--nav-item-size, var(--font-ui-small)) * var(--line-height-tight));
+}
+
+/* A folder icon with an "expanded" twin shows the drawing that matches the folder. */
+.nav-folder.is-collapsed > .nav-folder-title .icon-atlas-open,
+.nav-folder:not(.is-collapsed) > .nav-folder-title .icon-atlas-closed {
+  display: none;
+}
+
+/* The app hides the icon of a note's tab; a tab that carries one of ours shows it. */
+.workspace .mod-root .workspace-tab-header .workspace-tab-header-inner-icon:has(> .icon-atlas-icon) {
+  display: flex;
+}
+
+/* The picker. Its buttons are scoped to the window so that they outrank the app's own button styles. */
+.icon-atlas-picker {
+  width: min(720px, 92vw);
+}
+
+.icon-atlas-controls {
+  display: flex;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-3);
+}
+
+.icon-atlas-controls > .search-input-container {
+  flex: 1 1 auto;
+}
+
+.icon-atlas-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-3);
+}
+
+.icon-atlas-picker .icon-atlas-swatch {
+  width: var(--size-4-6);
+  height: var(--size-4-6);
+  padding: 0;
+  border-radius: 50%;
+  background-color: var(--icon-atlas-swatch);
+  box-shadow: none;
+}
+
+.icon-atlas-custom {
+  display: inline-flex;
+}
+
+/* The color well keeps the size of a swatch on every platform. */
+.icon-atlas-custom > input[type='color'] {
+  width: var(--size-4-6);
+  height: var(--size-4-6);
+  padding: 0;
+  border-radius: 50%;
+}
+
+.icon-atlas-picker .icon-atlas-swatch.is-default {
+  background-color: var(--text-normal);
+}
+
+.icon-atlas-picker .icon-atlas-swatch.is-active,
+.icon-atlas-custom.is-active > input {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.icon-atlas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--size-4-10), 1fr));
+  align-content: start;
+  gap: var(--size-2-1);
+  height: min(52vh, 480px);
+  overflow-y: auto;
+  padding: var(--size-2-1);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.icon-atlas-grid.is-tinted .icon-atlas-cell:not(.is-colored) {
+  color: var(--icon-atlas-color);
+}
+
+.icon-atlas-picker .icon-atlas-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  height: auto;
+  padding: var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: none;
+  box-shadow: none;
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.icon-atlas-picker .icon-atlas-cell:hover,
+.icon-atlas-picker .icon-atlas-cell:focus-visible {
+  background-color: var(--background-modifier-hover);
+}
+
+.icon-atlas-cell > svg {
+  width: var(--icon-l);
+  height: var(--icon-l);
+}
+
+.icon-atlas-sentinel {
+  grid-column: 1 / -1;
+  height: 1px;
+}
+
+.icon-atlas-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--input-height);
+  margin-top: var(--size-4-3);
+}
+
+.icon-atlas-status {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
