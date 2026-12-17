@@ -33,7 +33,7 @@
 }
 
 /* The app hides the icon of a note's tab; a tab that carries one of ours shows it. */
-.workspace .mod-root .workspace-tab-header .workspace-tab-header-inner-icon:has(> .icon-atlas-icon) {
+.workspace .mod-root .workspace-tab-header .workspace-tab-header-inner-icon.icon-atlas-tab {
   display: flex;
 }
 

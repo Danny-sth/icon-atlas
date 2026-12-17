@@ -8,6 +8,8 @@ interface LeafWithTabIcon extends WorkspaceLeaf {
 }
 
 const MARK = 'iconAtlas';
+/** Lets the style sheet show the slot, which the app hides for notes. */
+const SLOT_CLASS = 'icon-atlas-tab';
 
 /** Shows the icon of a file in the header of the tab that holds it. */
 export class TabDecorator {
@@ -55,6 +57,7 @@ export class TabDecorator {
     slot.empty();
     slot.appendChild(icon);
     slot.dataset[MARK] = key;
+    slot.addClass(SLOT_CLASS);
     this.slotWatcher.observe(slot, { childList: true });
   }
 
@@ -67,6 +70,7 @@ export class TabDecorator {
   private restore(slot: HTMLElement, leaf: WorkspaceLeaf): void {
     if (slot.dataset[MARK] === undefined) return;
     delete slot.dataset[MARK];
+    slot.removeClass(SLOT_CLASS);
     setIcon(slot, leaf.view.getIcon());
   }
 }

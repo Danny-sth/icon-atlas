@@ -7,7 +7,7 @@ Bug reports and pull requests are welcome.
 | Path | What it is |
 |---|---|
 | `scripts/packs.mjs` | The curated packs and the vault folder names that get automatic icons |
-| `scripts/build-packs.mjs` | Packs the icons into `src/generated/` (not committed) |
+| `scripts/build-packs.mjs` | Packs the icons into `src/generated/*.js` (not committed; their types are) |
 | `src/icons/` | Icon data, automatic icons, search, the store of picked icons. No DOM, fully tested |
 | `src/ui/` | File explorer and tab decoration, the picker |
 | `styles.css` | Every style of the plugin |

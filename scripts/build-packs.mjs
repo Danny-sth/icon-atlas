@@ -1,8 +1,11 @@
 /**
  * Builds src/generated/ from the pinned icon packages:
- *   packs.ts  every pack as deflated Iconify JSON, base64-encoded, plus its facts and
+ *   packs.js  every pack as deflated Iconify JSON, base64-encoded, plus its facts and
  *             the list of its icon names, which the picker needs before any drawing
- *   auto.ts   the folder-name and file-name tables for automatic icons
+ *   auto.js   the folder-name and file-name tables for automatic icons
+ *
+ * The types of both files are declared by hand in the .d.ts files next to them, which
+ * are committed: the code type-checks before anything is generated.
  *
  * The output is a pure function of package-lock.json, so a release can be rebuilt
  * byte for byte.
@@ -97,13 +100,12 @@ const built = PACKS.map(buildPack);
 
 mkdirSync(outDir, { recursive: true });
 writeFileSync(
-  join(outDir, 'packs.ts'),
-  `${header}import type { PackInfo } from '../icons/types';\n\n` +
-    `export const PACK_INFO: readonly PackInfo[] = ${JSON.stringify(built.map((pack) => pack.info), null, 2)};\n\n` +
-    `export const PACK_DATA: Readonly<Record<string, string>> = {\n` +
+  join(outDir, 'packs.js'),
+  `${header}export const PACK_INFO = ${JSON.stringify(built.map((pack) => pack.info), null, 2)};\n\n` +
+    `export const PACK_DATA = {\n` +
     built.map((pack) => `  ${JSON.stringify(pack.info.id)}: ${JSON.stringify(pack.data)},\n`).join('') +
     `};\n\n` +
-    `export const PACK_NAMES: Readonly<Record<string, string>> = {\n` +
+    `export const PACK_NAMES = {\n` +
     built.map((pack) => `  ${JSON.stringify(pack.info.id)}: ${JSON.stringify(pack.names)},\n`).join('') +
     `};\n`,
 );
@@ -111,10 +113,10 @@ writeFileSync(
 const autoPack = built.find((pack) => pack.info.id === AUTO_PACK);
 const auto = buildAuto(autoPack.json);
 writeFileSync(
-  join(outDir, 'auto.ts'),
+  join(outDir, 'auto.js'),
   `${header}export const AUTO_PACK = ${JSON.stringify(AUTO_PACK)};\n\n` +
     Object.entries(auto)
-      .map(([name, table]) => `export const AUTO_${name.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}: Readonly<Record<string, string>> = ${JSON.stringify(table)};\n`)
+      .map(([name, table]) => `export const AUTO_${name.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()} = ${JSON.stringify(table)};\n`)
       .join('\n'),
 );
 
