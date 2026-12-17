@@ -1,7 +1,10 @@
 import { getIcon, getIconIds } from 'obsidian';
 import { cssColor } from './color';
+import { CUSTOM_PACK } from './custom';
+import type { CustomIcons } from './CustomIcons';
 import { splitIconId, type IconLibrary } from './IconLibrary';
 import type { IconChoice, PackInfo } from './types';
+import { EMOJI_PACK } from './value';
 
 const LUCIDE = 'lucide';
 /** The app registers its built-in Lucide icons under this prefix. */
@@ -9,13 +12,16 @@ const LUCIDE_APP_PREFIX = 'lucide-';
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 /**
- * Every icon the plugin can draw: the bundled packs plus the Lucide set that ships
- * with the app, which costs nothing to offer.
+ * Every icon the plugin can draw: the bundled packs, the Lucide set that ships with the
+ * app, the user's own images, and any emoji.
  */
 export class IconCatalog {
   private lucideNames: string[] | null = null;
 
-  constructor(private readonly library: IconLibrary) {}
+  constructor(
+    private readonly library: IconLibrary,
+    private readonly custom: CustomIcons,
+  ) {}
 
   packs(): PackInfo[] {
     const lucide: PackInfo = {
@@ -27,10 +33,16 @@ export class IconCatalog {
       license: 'ISC',
       url: 'https://lucide.dev',
     };
-    return [lucide, ...this.library.packs];
+    const packs = [lucide, ...this.library.packs];
+    const own = this.custom.names().length;
+    if (own > 0) {
+      packs.unshift({ id: CUSTOM_PACK, name: 'My icons', colored: false, count: own, author: 'you', license: 'Your own', url: '' });
+    }
+    return packs;
   }
 
   namesOf(packId: string): readonly string[] {
+    if (packId === CUSTOM_PACK) return this.custom.names();
     if (packId !== LUCIDE) return this.library.namesOf(packId);
     this.lucideNames ??= getIconIds()
       .filter((id) => id.startsWith(LUCIDE_APP_PREFIX))
@@ -39,23 +51,29 @@ export class IconCatalog {
     return this.lucideNames;
   }
 
+  /** A colored icon carries its own palette and is not tinted. */
   isColored(id: string): boolean {
     const parts = splitIconId(id);
-    return parts !== null && this.library.pack(parts.pack)?.colored === true;
+    if (!parts) return false;
+    if (parts.pack === EMOJI_PACK) return true;
+    if (parts.pack === CUSTOM_PACK) return this.custom.isPicture(parts.name);
+    return this.library.pack(parts.pack)?.colored === true;
   }
 
-  /** A fresh `<svg>` for the icon, or null when no pack has it. */
-  svg(id: string): SVGSVGElement | null {
+  /** A fresh element that shows the icon, or null when no pack has it. */
+  draw(id: string): Element | null {
     const parts = splitIconId(id);
     if (!parts) return null;
     if (parts.pack === LUCIDE) return getIcon(LUCIDE_APP_PREFIX + parts.name);
+    if (parts.pack === CUSTOM_PACK) return this.custom.draw(parts.name);
+    if (parts.pack === EMOJI_PACK) return createSpan({ cls: 'icon-atlas-emoji', text: parts.name });
 
     const markup = this.library.markup(id);
     if (!markup) return null;
     const source = `<svg xmlns="${SVG_NAMESPACE}" viewBox="${markup.viewBox}">${markup.body}</svg>`;
     const parsed = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
     // A body that is not well-formed XML parses into an error document, not into an <svg>.
-    return parsed.localName === 'svg' ? (parsed as Element as SVGSVGElement) : null;
+    return parsed.localName === 'svg' ? parsed : null;
   }
 
   /**
@@ -64,17 +82,17 @@ export class IconCatalog {
    * the folder's state.
    */
   render(choice: IconChoice, isFolder: boolean): HTMLElement | null {
-    const svg = this.svg(choice.icon);
-    if (!svg) return null;
+    const drawing = this.draw(choice.icon);
+    if (!drawing) return null;
     const holder = createSpan({ cls: 'icon-atlas-icon' });
-    holder.appendChild(svg);
+    holder.appendChild(drawing);
 
     const open = isFolder ? this.library.openVariant(choice.icon) : null;
-    const openSvg = open === null ? null : this.svg(open);
-    if (openSvg) {
-      svg.classList.add('icon-atlas-closed');
-      openSvg.classList.add('icon-atlas-open');
-      holder.appendChild(openSvg);
+    const openDrawing = open === null ? null : this.draw(open);
+    if (openDrawing) {
+      drawing.classList.add('icon-atlas-closed');
+      openDrawing.classList.add('icon-atlas-open');
+      holder.appendChild(openDrawing);
     }
 
     const color = this.isColored(choice.icon) ? null : cssColor(choice.color);

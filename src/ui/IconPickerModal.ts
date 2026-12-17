@@ -13,8 +13,10 @@ const DEFAULT_CUSTOM_COLOR = '#7c3aed';
 export interface IconPickerOptions {
   /** What the icon is for, shown in the title. */
   target: string;
-  /** The present choice, when there is one: its color is preselected and it can be removed. */
+  /** The present choice, when there is one: its color is preselected. */
   current: IconChoice | undefined;
+  /** Whether the present choice can be removed here. */
+  removable: boolean;
   recent: readonly string[];
   disabledPacks: readonly string[];
   /** Called with the picked icon, or with null when the user removes the present one. */
@@ -88,7 +90,7 @@ export class IconPickerModal extends Modal {
 
     const footer = contentEl.createDiv({ cls: 'icon-atlas-footer' });
     this.status = footer.createSpan({ cls: 'icon-atlas-status' });
-    if (this.options.current) {
+    if (this.options.current && this.options.removable) {
       footer.createEl('button', { text: 'Remove icon', cls: 'mod-warning' }).addEventListener('click', () => {
         this.options.onPick(null);
         this.close();
@@ -153,12 +155,12 @@ export class IconPickerModal extends Modal {
     const end = Math.min(this.drawn + BATCH, this.results.length);
     for (; this.drawn < end; this.drawn++) {
       const entry = this.results[this.drawn];
-      const svg = this.catalog.svg(entry.id);
-      if (!svg) continue;
+      const drawing = this.catalog.draw(entry.id);
+      if (!drawing) continue;
       const cell = createEl('button', { cls: 'icon-atlas-cell', attr: { 'aria-label': entry.name } });
       cell.dataset.icon = entry.id;
       if (this.catalog.isColored(entry.id)) cell.addClass('is-colored');
-      cell.appendChild(svg);
+      cell.appendChild(drawing);
       this.grid.insertBefore(cell, this.sentinel);
     }
   }

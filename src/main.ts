@@ -1,16 +1,29 @@
-import { Menu, Plugin, TFolder, type TAbstractFile } from 'obsidian';
+import { debounce, getAllTags, MarkdownView, Menu, Notice, Plugin, TFile, TFolder, type TAbstractFile } from 'obsidian';
 import { AUTO_EXTENSIONS, AUTO_FILE_NAMES, AUTO_FOLDERS, AUTO_PACK } from './generated/auto';
 import { PACK_DATA, PACK_INFO, PACK_NAMES } from './generated/packs';
 import { autoFileIcon, autoFolderIcon, type AutoTables } from './icons/auto';
+import { CustomIcons } from './icons/CustomIcons';
 import { IconCatalog } from './icons/IconCatalog';
 import { IconLibrary } from './icons/IconLibrary';
 import { IconStore } from './icons/IconStore';
+import { resolveIcon, type IconSources } from './icons/resolve';
+import { needsNoteFacts, renameInRules } from './icons/rules';
+import { tagChoice, tagKey } from './icons/tags';
 import type { IconChoice } from './icons/types';
-import { rememberRecent, withDefaults, type IconAtlasData } from './settings';
+import { formatIconValue, parseChoice } from './icons/value';
+import { convertIconic, ICONIC_ID } from './import/iconic';
+import { convertIconize } from './import/iconize';
+import { nameLookup, type Imported } from './import/shared';
+import { addMissing, rememberRecent, withDefaults, type IconAtlasData } from './settings';
 import { IconAtlasSettingTab } from './settingsTab';
-import { ExplorerDecorator } from './ui/ExplorerDecorator';
+import { bookmarkTargets, type BookmarkItem, type BookmarkTarget } from './ui/bookmarks';
 import { IconPickerModal } from './ui/IconPickerModal';
+import { KeySuggestModal } from './ui/KeySuggestModal';
+import { linkExtension, linkPostProcessor, type LinkSources } from './ui/links';
+import { RowDecorator } from './ui/RowDecorator';
+import { bookmarkRows, explorerRows, notePropertyRows, propertyListRows, tagRows, type RowSources } from './ui/rows';
 import { TabDecorator } from './ui/TabDecorator';
+import { TitleDecorator } from './ui/TitleDecorator';
 
 const AUTO_TABLES: AutoTables = {
   pack: AUTO_PACK,
@@ -19,63 +32,147 @@ const AUTO_TABLES: AutoTables = {
   extensions: AUTO_EXTENSIONS,
 };
 
+const NOTE_EXTENSION = 'md';
+const COLOR_SUFFIX = '-color';
+/** The views whose rows carry icons, by the name the app gives each view. */
+const VIEW = { explorer: 'file-explorer', tags: 'tag', properties: 'all-properties', bookmarks: 'bookmarks' } as const;
+const NOTE_PROPERTIES_SELECTOR = '.metadata-container';
+const TAG_ROW_SELECTOR = '.tag-pane-tag';
+/** How long a burst of changes to notes or to the icons folder is left to settle before the icons are redrawn. */
+const SETTLE_MS = 150;
+
+/** The part of the app that holds the Bookmarks core plugin. The public typings do not list it. */
+interface AppWithBookmarks {
+  internalPlugins?: { getPluginById?(id: string): { instance?: { items?: BookmarkItem[] } } | null };
+}
+
 export default class IconAtlasPlugin extends Plugin {
   data!: IconAtlasData;
   catalog!: IconCatalog;
   private store!: IconStore;
-  private explorer!: ExplorerDecorator;
+  private custom!: CustomIcons;
+  private rows!: Record<keyof typeof VIEW | 'noteProperties', RowDecorator>;
   private tabs!: TabDecorator;
+  private titles!: TitleDecorator;
+  private settingTab!: IconAtlasSettingTab;
+  /** Grows with every change that can alter an icon; link decorations compare it to know they are stale. */
+  private revision = 0;
+  private bookmarks: Map<string, BookmarkTarget> | null = null;
+  private readonly tagViews = new WeakSet<HTMLElement>();
+
+  /** The sources of an icon that do not change with the settings. */
+  private readonly lookups: Omit<IconSources, 'rules' | 'inherit'> = {
+    ofNote: (path) => this.noteIcon(path),
+    picked: (path) => this.store.get(path),
+    subject: (path, isFolder) => {
+      const cache = !isFolder && needsNoteFacts(this.data.rules) ? this.app.metadataCache.getCache(path) : null;
+      return {
+        path,
+        isFolder,
+        tags: cache ? (getAllTags(cache) ?? []).map(tagKey) : [],
+        properties: (cache?.frontmatter ?? {}),
+      };
+    },
+    automatic: (path, isFolder) => {
+      if (isFolder) return this.data.autoFolders ? autoFolderIcon(AUTO_TABLES, path) : null;
+      return this.data.autoFiles ? autoFileIcon(AUTO_TABLES, path) : null;
+    },
+  };
 
   async onload(): Promise<void> {
     await this.loadStored();
-    this.catalog = new IconCatalog(new IconLibrary(PACK_INFO, PACK_DATA, PACK_NAMES));
-    this.explorer = new ExplorerDecorator(this.app, this.catalog, (path, isFolder) => this.iconFor(path, isFolder));
+    this.custom = new CustomIcons(this.app);
+    this.catalog = new IconCatalog(new IconLibrary(PACK_INFO, PACK_DATA, PACK_NAMES), this.custom);
+
+    const rowSources: RowSources = {
+      ofPath: (path, isFolder) => this.iconFor(path, isFolder),
+      ofTag: (tag) => tagChoice(this.data.tags, tag),
+      ofProperty: (name) => (Object.prototype.hasOwnProperty.call(this.data.properties, name) ? this.data.properties[name] : null),
+      ofBookmark: (place) => this.bookmarkTargets().get(place) ?? null,
+    };
+    this.rows = {
+      explorer: new RowDecorator(this.catalog, explorerRows(rowSources)),
+      tags: new RowDecorator(this.catalog, tagRows(rowSources)),
+      properties: new RowDecorator(this.catalog, propertyListRows(rowSources)),
+      bookmarks: new RowDecorator(this.catalog, bookmarkRows(rowSources)),
+      noteProperties: new RowDecorator(this.catalog, notePropertyRows(rowSources)),
+    };
     this.tabs = new TabDecorator(this.app, this.catalog, (path) => (this.data.showInTabs ? this.iconFor(path, false) : null));
+    this.titles = new TitleDecorator(this.app, this.catalog, (path) => (this.data.showInTitle ? this.iconFor(path, false) : null));
 
-    this.addSettingTab(new IconAtlasSettingTab(this.app, this));
-    this.addCommand({
-      id: 'change-icon',
-      name: 'Change icon of the current file',
-      checkCallback: (checking) => {
-        const file = this.app.workspace.getActiveFile();
-        if (!file) return false;
-        if (!checking) this.openPicker([file]);
-        return true;
+    const linkSources: LinkSources = {
+      enabled: () => this.data.showInLinks,
+      ofLink: (linkpath, sourcePath) => {
+        const file = this.app.metadataCache.getFirstLinkpathDest(linkpath, sourcePath);
+        return file ? this.iconFor(file.path, false) : null;
       },
-    });
+      revision: () => this.revision,
+    };
+    this.registerMarkdownPostProcessor(linkPostProcessor(this.catalog, linkSources));
+    this.registerEditorExtension(linkExtension(this.catalog, linkSources));
 
-    this.registerEvent(this.app.workspace.on('file-menu', (menu, file) => this.addMenuItems(menu, [file])));
-    this.registerEvent(this.app.workspace.on('files-menu', (menu, files) => this.addMenuItems(menu, files)));
-    this.registerEvent(
-      this.app.vault.on('rename', (file, oldPath) => {
-        if (this.store.rename(oldPath, file.path)) void this.saveData(this.data);
-        this.tabs.refresh();
-      }),
-    );
-    this.registerEvent(
-      this.app.vault.on('delete', (file) => {
-        if (this.store.delete(file.path)) void this.saveData(this.data);
-      }),
-    );
-    this.registerEvent(this.app.workspace.on('layout-change', () => this.onLayoutChange()));
-    this.registerEvent(this.app.workspace.on('file-open', () => this.tabs.refresh()));
-    this.app.workspace.onLayoutReady(() => this.onLayoutChange());
+    this.settingTab = new IconAtlasSettingTab(this.app, this);
+    this.addSettingTab(this.settingTab);
+    this.addCommands();
+    this.registerEvents();
+    this.app.workspace.onLayoutReady(async () => {
+      this.onLayoutChange();
+      await this.reloadCustomIcons();
+    });
   }
 
   onunload(): void {
-    this.explorer.detach();
+    for (const decorator of Object.values(this.rows)) decorator.detach();
     this.tabs.detach();
+    this.titles.detach();
   }
 
   /** Another device, or a sync tool, replaced data.json. */
   async onExternalSettingsChange(): Promise<void> {
     await this.loadStored();
-    this.refresh();
+    await this.reloadCustomIcons();
+    // The settings tab keeps what it drew; it is told that the rules may have changed.
+    this.settingTab.update();
   }
 
   async saveAndRefresh(): Promise<void> {
     await this.saveData(this.data);
     this.refresh();
+    // A reading view draws its links once; it is drawn again to pick the change up.
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      if (leaf.view instanceof MarkdownView && leaf.view.getMode() === 'preview') leaf.view.previewMode.rerender(true);
+    });
+  }
+
+  /** Reads the icons folder anew and redraws. */
+  async reloadCustomIcons(): Promise<void> {
+    await this.custom.load(this.data.customFolder);
+    this.refresh();
+  }
+
+  /** Opens the picker for something that is not a file: a rule, a tag, a property. */
+  pickIcon(target: string, present: IconChoice | undefined, onPick: (choice: IconChoice) => void): void {
+    this.openPicker(target, present, false, (choice) => {
+      if (choice) onPick(choice);
+    });
+  }
+
+  /** Copies the icons set with another icon plugin. What is already picked here is kept. */
+  async importFrom(pluginId: string): Promise<void> {
+    let stored: unknown;
+    try {
+      stored = JSON.parse(await this.app.vault.adapter.read(`${this.app.vault.configDir}/plugins/${pluginId}/data.json`));
+    } catch {
+      new Notice('Nothing to import: that plugin has no data in this vault.');
+      return;
+    }
+    const found: Imported =
+      pluginId === ICONIC_ID ? convertIconic(stored) : convertIconize(stored, nameLookup((pack) => this.catalog.namesOf(pack)));
+    const added =
+      addMissing(this.data.icons, found.icons) + addMissing(this.data.tags, found.tags) + addMissing(this.data.properties, found.properties);
+    await this.saveAndRefresh();
+    const skipped = found.skipped === 0 ? '' : ` ${found.skipped.toLocaleString()} had an icon that has no counterpart here.`;
+    new Notice(`Imported ${added.toLocaleString()} icons.${skipped}`);
   }
 
   private async loadStored(): Promise<void> {
@@ -83,26 +180,127 @@ export default class IconAtlasPlugin extends Plugin {
     this.store = new IconStore(this.data.icons);
   }
 
+  private addCommands(): void {
+    this.addCommand({
+      id: 'change-icon',
+      name: 'Change icon of the current file',
+      checkCallback: (checking) => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file) return false;
+        if (!checking) this.pickForFiles([file]);
+        return true;
+      },
+    });
+    this.addCommand({
+      id: 'change-tag-icon',
+      name: 'Change icon of a tag',
+      callback: () => new KeySuggestModal(this.app, this.allTags(), 'Tag', (tag) => this.pickForKey(this.data.tags, tag, `#${tag}`)).open(),
+    });
+    this.addCommand({
+      id: 'change-property-icon',
+      name: 'Change icon of a property',
+      callback: () =>
+        new KeySuggestModal(this.app, this.allProperties(), 'Property', (name) => this.pickForKey(this.data.properties, name, `“${name}”`)).open(),
+    });
+  }
+
+  private registerEvents(): void {
+    const { workspace, vault, metadataCache } = this.app;
+    const redraw = debounce(() => this.refresh(), SETTLE_MS, true);
+    const reloadCustom = debounce(() => void this.reloadCustomIcons(), SETTLE_MS, true);
+    const onFolderChange = (path: string): void => {
+      if (this.custom.covers(path)) reloadCustom();
+    };
+
+    this.registerEvent(workspace.on('file-menu', (menu, file) => this.addMenuItems(menu, [file])));
+    this.registerEvent(workspace.on('files-menu', (menu, files) => this.addMenuItems(menu, files)));
+    this.registerEvent(workspace.on('layout-change', () => this.onLayoutChange()));
+    this.registerEvent(workspace.on('file-open', () => this.onLayoutChange()));
+    this.registerEvent(
+      vault.on('rename', (file, oldPath) => {
+        const moved = this.store.rename(oldPath, file.path);
+        const ruled = renameInRules(this.data.rules, oldPath, file.path);
+        if (moved || ruled) void this.saveData(this.data);
+        onFolderChange(oldPath);
+        onFolderChange(file.path);
+        this.refresh();
+      }),
+    );
+    this.registerEvent(
+      vault.on('delete', (file) => {
+        if (this.store.delete(file.path)) void this.saveData(this.data);
+        onFolderChange(file.path);
+      }),
+    );
+    this.registerEvent(vault.on('create', (file) => onFolderChange(file.path)));
+    this.registerEvent(vault.on('modify', (file) => onFolderChange(file.path)));
+    // A note's own icon, and the tags and properties the rules read, live in the note.
+    this.registerEvent(metadataCache.on('changed', () => redraw()));
+  }
+
   private onLayoutChange(): void {
-    this.explorer.attach();
+    const { workspace } = this.app;
+    for (const decorator of Object.values(this.rows)) decorator.prune();
+    for (const key of Object.keys(VIEW) as (keyof typeof VIEW)[]) {
+      for (const leaf of workspace.getLeavesOfType(VIEW[key])) this.rows[key].watch(leaf.view.containerEl);
+    }
+    for (const leaf of workspace.getLeavesOfType(VIEW.tags)) this.addTagMenu(leaf.view.containerEl);
+    // Only the properties of a note are watched, never its text: watching the editor would slow typing down.
+    workspace.iterateAllLeaves((leaf) => {
+      leaf.view.containerEl.querySelectorAll<HTMLElement>(NOTE_PROPERTIES_SELECTOR).forEach((properties) => this.rows.noteProperties.watch(properties));
+    });
     this.tabs.refresh();
+    this.titles.refresh();
   }
 
   private refresh(): void {
-    this.explorer.refresh();
+    this.revision++;
+    this.bookmarks = null;
+    for (const decorator of Object.values(this.rows)) decorator.refresh();
     this.tabs.refresh();
+    this.titles.refresh();
+    // Makes every editor run its extensions again, which is when the link icons notice the new revision.
+    this.app.workspace.updateOptions();
   }
 
-  /** The icon shown for a path: the picked one, else the automatic one, else none. */
+  /** The icon shown for a path, or none. */
   private iconFor(path: string, isFolder: boolean): IconChoice | null {
-    const picked = this.store.get(path);
-    if (picked) return picked;
-    if (isFolder) {
-      const icon = this.data.autoFolders ? autoFolderIcon(AUTO_TABLES, path) : null;
-      return icon === null ? null : { icon };
+    return resolveIcon({ ...this.lookups, rules: this.data.rules, inherit: this.data.inherit }, path, isFolder);
+  }
+
+  /** The icon a note names in its own properties. */
+  private noteIcon(path: string): IconChoice | null {
+    const property = this.data.property;
+    if (property === '' || !path.endsWith('.' + NOTE_EXTENSION)) return null;
+    const frontmatter = this.app.metadataCache.getCache(path)?.frontmatter;
+    return frontmatter ? parseChoice(frontmatter[property], frontmatter[property + COLOR_SUFFIX]) : null;
+  }
+
+  private bookmarkTargets(): Map<string, BookmarkTarget> {
+    if (!this.bookmarks) {
+      const items = (this.app as AppWithBookmarks).internalPlugins?.getPluginById?.('bookmarks')?.instance?.items;
+      this.bookmarks = bookmarkTargets(Array.isArray(items) ? items : []);
+      // Rows are drawn in bursts; the map serves one burst and is then read anew, as bookmarks change without an event.
+      queueMicrotask(() => (this.bookmarks = null));
     }
-    const icon = this.data.autoFiles ? autoFileIcon(AUTO_TABLES, path) : null;
-    return icon === null ? null : { icon };
+    return this.bookmarks;
+  }
+
+  private allTags(): string[] {
+    const tags = new Set<string>(Object.keys(this.data.tags));
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      const cache = this.app.metadataCache.getFileCache(file);
+      for (const tag of (cache && getAllTags(cache)) ?? []) tags.add(tagKey(tag));
+    }
+    return [...tags].sort();
+  }
+
+  private allProperties(): string[] {
+    const names = new Set<string>(Object.keys(this.data.properties));
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      for (const name of Object.keys(this.app.metadataCache.getFileCache(file)?.frontmatter ?? {})) names.add(name);
+    }
+    return [...names].sort();
   }
 
   private addMenuItems(menu: Menu, files: TAbstractFile[]): void {
@@ -111,9 +309,9 @@ export default class IconAtlasPlugin extends Plugin {
         .setSection('action')
         .setTitle('Change icon')
         .setIcon('lucide-smile-plus')
-        .onClick(() => this.openPicker(files)),
+        .onClick(() => this.pickForFiles(files)),
     );
-    if (files.some((file) => this.store.get(file.path) !== undefined)) {
+    if (files.some((file) => this.ownIcon(file) !== null)) {
       menu.addItem((item) =>
         item
           .setSection('action')
@@ -124,23 +322,96 @@ export default class IconAtlasPlugin extends Plugin {
     }
   }
 
-  private openPicker(files: TAbstractFile[]): void {
+  /** The Tags view has no menu of its own; a right-click on a tag offers its icon. */
+  private addTagMenu(view: HTMLElement): void {
+    if (this.tagViews.has(view)) return;
+    this.tagViews.add(view);
+    this.registerDomEvent(view, 'contextmenu', (event) => {
+      const target = event.target as Node | null;
+      const row = target?.nodeType === Node.ELEMENT_NODE ? (target as Element).closest(TAG_ROW_SELECTOR) : null;
+      const tag = tagKey(row?.querySelector('.tree-item-inner')?.textContent ?? '');
+      if (tag === '') return;
+      const menu = new Menu();
+      menu.addItem((item) =>
+        item
+          .setTitle('Change icon')
+          .setIcon('lucide-smile-plus')
+          .onClick(() => this.pickForKey(this.data.tags, tag, `#${tag}`)),
+      );
+      if (Object.prototype.hasOwnProperty.call(this.data.tags, tag)) {
+        menu.addItem((item) =>
+          item
+            .setTitle('Remove icon')
+            .setIcon('lucide-eraser')
+            .onClick(() => {
+              delete this.data.tags[tag];
+              void this.saveAndRefresh();
+            }),
+        );
+      }
+      menu.showAtMouseEvent(event);
+    });
+  }
+
+  /** The icon that belongs to the item itself, not one it gets from a rule, a folder or its name. */
+  private ownIcon(file: TAbstractFile): IconChoice | null {
+    return this.noteIcon(file.path) ?? this.store.get(file.path) ?? null;
+  }
+
+  private pickForFiles(files: TAbstractFile[]): void {
     const single = files.length === 1 ? files[0] : null;
+    const target = single ? `“${single instanceof TFolder ? single.name : single.name.replace(/\.md$/, '')}”` : `${files.length} items`;
+    this.openPicker(target, single ? (this.ownIcon(single) ?? undefined) : undefined, true, (choice) => void this.apply(files, choice));
+  }
+
+  /** Picks the icon of a tag or a property, kept in `table` under `key`. */
+  private pickForKey(table: Record<string, IconChoice>, key: string, target: string): void {
+    const present = Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
+    this.openPicker(target, present, true, (choice) => {
+      if (choice) {
+        table[key] = choice;
+        this.data.recent = rememberRecent(this.data.recent, choice.icon);
+      } else {
+        delete table[key];
+      }
+      void this.saveAndRefresh();
+    });
+  }
+
+  private openPicker(target: string, present: IconChoice | undefined, removable: boolean, onPick: (choice: IconChoice | null) => void): void {
     new IconPickerModal(this.app, this.catalog, {
-      target: single ? `“${single instanceof TFolder ? single.name : single.name.replace(/\.md$/, '')}”` : `${files.length} items`,
-      current: single ? this.store.get(single.path) : undefined,
+      target,
+      current: present,
+      removable,
       recent: this.data.recent,
       disabledPacks: this.data.disabledPacks,
-      onPick: (choice) => void this.apply(files, choice),
+      onPick,
     }).open();
   }
 
   private async apply(files: TAbstractFile[], choice: IconChoice | null): Promise<void> {
     for (const file of files) {
-      if (choice) this.store.set(file.path, choice);
+      // A note that names its icon itself keeps doing so: the property is what gets changed.
+      const inNote = this.isNote(file) && (this.noteIcon(file.path) !== null || (choice !== null && this.data.saveToProperty));
+      if (inNote) await this.writeProperty(file, choice);
+      if (choice && !inNote) this.store.set(file.path, choice);
       else this.store.remove(file.path);
     }
     if (choice) this.data.recent = rememberRecent(this.data.recent, choice.icon);
     await this.saveAndRefresh();
+  }
+
+  private isNote(file: TAbstractFile): file is TFile {
+    return file instanceof TFile && file.extension === NOTE_EXTENSION && this.data.property !== '';
+  }
+
+  private async writeProperty(note: TFile, choice: IconChoice | null): Promise<void> {
+    const property = this.data.property;
+    await this.app.fileManager.processFrontMatter(note, (frontmatter: Record<string, unknown>) => {
+      if (choice) frontmatter[property] = formatIconValue(choice.icon);
+      else delete frontmatter[property];
+      if (choice?.color !== undefined) frontmatter[property + COLOR_SUFFIX] = choice.color;
+      else delete frontmatter[property + COLOR_SUFFIX];
+    });
   }
 }

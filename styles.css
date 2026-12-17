@@ -1,4 +1,4 @@
-/* An icon next to a name: in the file explorer and in a tab header. */
+/* An icon next to a name: in the file explorer, a tab header, a link, a list of tags. */
 .icon-atlas-icon {
   display: inline-flex;
   flex: 0 0 auto;
@@ -8,9 +8,22 @@
   height: var(--icon-s);
 }
 
-.icon-atlas-icon > svg {
+.icon-atlas-icon > svg,
+.icon-atlas-icon > img {
   width: 100%;
   height: 100%;
+}
+
+/* A picture of the user's own keeps its proportions. */
+.icon-atlas-icon > img,
+.icon-atlas-cell > img {
+  object-fit: contain;
+}
+
+/* An emoji is text: it fills the icon's box by its font size. */
+.icon-atlas-emoji {
+  font-size: calc(var(--icon-s) * 0.875);
+  line-height: 1;
 }
 
 .icon-atlas-icon.is-tinted {
@@ -30,6 +43,39 @@
 .nav-folder.is-collapsed > .nav-folder-title .icon-atlas-open,
 .nav-folder:not(.is-collapsed) > .nav-folder-title .icon-atlas-closed {
   display: none;
+}
+
+/* An element of the app that carries our icon in place of its own: its own is hidden, not removed. */
+.icon-atlas-host > :not(.icon-atlas-icon) {
+  display: none;
+}
+
+.tag-pane-tag > .icon-atlas-icon {
+  margin-inline-end: var(--size-4-1);
+}
+
+/* The icon of a note above its title. */
+.icon-atlas-icon.icon-atlas-title {
+  display: flex;
+  width: var(--icon-atlas-title-size, 2.5em);
+  height: var(--icon-atlas-title-size, 2.5em);
+  margin-bottom: var(--size-4-2);
+}
+
+.icon-atlas-title > .icon-atlas-emoji {
+  font-size: calc(var(--icon-atlas-title-size, 2.5em) * 0.875);
+}
+
+/* The icon of a linked file, in front of the link: as tall as the text around it. */
+.icon-atlas-icon.icon-atlas-link {
+  width: 1em;
+  height: 1em;
+  margin-inline-end: 0.2em;
+  vertical-align: -0.125em;
+}
+
+.icon-atlas-link > .icon-atlas-emoji {
+  font-size: 0.875em;
 }
 
 /* The app hides the icon of a note's tab; a tab that carries one of ours shows it. */
@@ -126,7 +172,8 @@
   background-color: var(--background-modifier-hover);
 }
 
-.icon-atlas-cell > svg {
+.icon-atlas-cell > svg,
+.icon-atlas-cell > img {
   width: var(--icon-l);
   height: var(--icon-l);
 }

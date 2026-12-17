@@ -15,6 +15,17 @@ pick yourself, with a color if you like. Everything is bundled: no downloads, no
 - **Pick any icon** for any file or folder: right-click it and choose **Change icon**.
   Select several items to give them the same icon at once.
 - **One search across every pack.** Type a word, see every matching icon from all packs.
+- **An icon that lives in the note.** A note can name its icon in a property
+  (`icon: tabler/book`), so the icon travels with the note and syncs with it.
+- **Icons where the note is mentioned.** The icon of a note shows above its title, in its
+  tab, and in front of every link that leads to it.
+- **Rules.** Give an icon to everything in a folder, to every name that fits a pattern, or to
+  every note with a tag or a property. Files can also inherit the icon of their folder.
+- **Tags, properties and bookmarks.** Tags and properties get icons of their own; a bookmark
+  shows the icon of the file or folder it points at.
+- **Your own icons.** Point the plugin at a folder of SVG or PNG images in your vault and
+  they join the picker.
+- **Import from Iconize and Iconic.** One click copies the icons you set there.
 - **Colors that follow the theme.** Tint an icon with one of the theme's accent colors, and
   it stays right in light and dark mode, or pick any color you want.
 - **Folders that open.** Folder icons that have an "open" drawing switch to it when the
@@ -23,8 +34,11 @@ pick yourself, with a color if you like. Everything is bundled: no downloads, no
 - **Offline and private.** The icons are inside the plugin. It makes no network requests and
   collects nothing.
 - **Fast.** A pack is unpacked only when an icon from it is first drawn. The picker opens
-  instantly and draws icons as you scroll.
+  instantly and draws icons as you scroll. The text of a note is never watched, so typing
+  stays as fast as without the plugin.
 - **Desktop and mobile.**
+
+![A note with its icon above the title, icons in links, on properties and on tags](docs/screenshots/note.png)
 
 ![Four of the packs: Catppuccin, Kameleon, Stickies and Pixelarticons](docs/screenshots/packs.png)
 
@@ -69,6 +83,45 @@ own name, and a file by its name or extension. Notes get none, so a vault of not
 calm. Both kinds of automatic icons can be switched off in the settings.
 
 Renaming or moving a file or a folder keeps its icon.
+
+**An icon in the note itself.** Add the property `icon` to a note: `tabler/book`, `lucide/star`
+or an emoji. The pack comes first, then the name of the icon, as the picker shows it when you
+hover over an icon. A color goes into `icon-color`: `red`, `orange`, `yellow`, `green`, `cyan`,
+`blue`, `purple`, `pink`, or a hex value such as `#7c3aed`. To have the picker write these
+properties for you, switch on **Save picked icons to the note** in the settings. The name of
+the property can be changed there too.
+
+**Rules.** In the settings, under **Rules**, add a rule and choose what it looks at:
+
+| A rule for | Example | Gets the icon |
+|---|---|---|
+| A folder | `Daily` | Everything inside the folder |
+| A name | `Meeting *`, `*.pdf`, `/^\d{4}-\d{2}-\d{2}$/` | Every file or folder with such a name |
+| A tag | `book` | Every note tagged `#book` or `#book/…` |
+| A property | `status=done` | Every note with that property, or that value |
+
+Rules are tried from the top; drag them to reorder. With **Inherit the icon of a folder**
+switched on, a file without an icon of its own takes the icon you picked for the nearest
+folder above it.
+
+![The list of rules in the settings](docs/screenshots/rules.png)
+
+**Which icon wins.** The icon a note names in its properties, then the icon you picked,
+then the first rule that matches, then the inherited icon of a folder, then the automatic one.
+
+**Tags and properties.** Right-click a tag in the Tags view and choose **Change icon**, or
+run the command **Change icon of a tag**. A tag nested under a tag with an icon takes that
+icon. For a property, run **Change icon of a property**; the icon shows in the properties of
+every note and in the list of all properties.
+
+**Your own icons.** In the settings, choose an **Icons folder**. Its SVG, PNG, JPEG, WebP,
+GIF and ICO files appear in the picker as **My icons**. An SVG drawn with `currentColor`
+follows the theme and can be tinted. Scripts inside an SVG are removed before it is shown.
+
+**Coming from Iconize or Iconic.** In the settings, under **Import**, press the button for
+the plugin you used. Iconize: icons from Lucide, Tabler and Feather, and emoji, are matched
+by name. Iconic: icons of files, folders, tags and properties are copied. The import adds to
+what you have here and never replaces an icon you already picked.
 
 ## Installing
 
