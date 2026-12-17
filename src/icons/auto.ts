@@ -11,8 +11,13 @@ export interface AutoTables {
 /** Notes are the vault itself; giving each one the same badge only adds noise. A note still gets an icon by its exact name. */
 const UNMARKED_EXTENSIONS = new Set(['md']);
 
+/**
+ * The name a path is looked up by: its last part in lower case and in composed Unicode form
+ * (some file systems store "й" as two code points), with "ё" read as "е", as Russian
+ * names are commonly typed either way.
+ */
 function baseName(path: string): string {
-  return path.slice(path.lastIndexOf('/') + 1).toLowerCase();
+  return path.slice(path.lastIndexOf('/') + 1).normalize('NFC').toLowerCase().replace(/ё/g, 'е');
 }
 
 function own(table: Readonly<Record<string, string>>, key: string): string | undefined {

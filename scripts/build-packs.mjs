@@ -15,7 +15,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync, strToU8 } from 'fflate';
-import { AUTO_PACK, PACKS, VAULT_FOLDERS } from './packs.mjs';
+import { AUTO_PACK, PACKS, RUSSIAN_FOLDERS, VAULT_FOLDERS } from './packs.mjs';
 
 const require = createRequire(import.meta.url);
 const OPEN_SUFFIX = '-open';
@@ -86,6 +86,11 @@ function buildAuto(json) {
   const folders = pick(manifest.folderNames);
   for (const [icon, names] of Object.entries(VAULT_FOLDERS)) {
     if (!has(icon)) throw new Error(`VAULT_FOLDERS names an icon that is not in the pack: ${icon}`);
+    for (const name of names) folders[name] = icon;
+  }
+  for (const [english, names] of Object.entries(RUSSIAN_FOLDERS)) {
+    const icon = folders[english];
+    if (icon === undefined) throw new Error(`RUSSIAN_FOLDERS translates a name that has no icon: ${english}`);
     for (const name of names) folders[name] = icon;
   }
   return {
