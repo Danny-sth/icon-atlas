@@ -1,4 +1,4 @@
-import { debounce, getAllTags, MarkdownView, Menu, Notice, Plugin, TFile, TFolder, type TAbstractFile } from 'obsidian';
+import { debounce, getAllTags, MarkdownView, Menu, Plugin, TFile, TFolder, type TAbstractFile } from 'obsidian';
 import { AUTO_EXTENSIONS, AUTO_FILE_NAMES, AUTO_FOLDERS, AUTO_PACK } from './generated/auto';
 import { PACK_DATA, PACK_INFO, PACK_NAMES } from './generated/packs';
 import { autoFileIcon, autoFolderIcon, type AutoTables } from './icons/auto';
@@ -20,6 +20,7 @@ import { bookmarkTargets, type BookmarkItem, type BookmarkTarget } from './ui/bo
 import { IconPickerModal } from './ui/IconPickerModal';
 import { KeySuggestModal } from './ui/KeySuggestModal';
 import { clearRenderedLinks, linkExtension, linkPostProcessor, refreshRenderedLinks, type LinkSources } from './ui/links';
+import { BrandNotice, type NoticeBrand } from './ui/notice';
 import { RowDecorator } from './ui/RowDecorator';
 import { bookmarkRows, explorerRows, notePropertyRows, propertyListRows, tagRows, type RowSources } from './ui/rows';
 import { TabDecorator } from './ui/TabDecorator';
@@ -32,6 +33,7 @@ const AUTO_TABLES: AutoTables = {
   extensions: AUTO_EXTENSIONS,
 };
 
+const BRAND: NoticeBrand = { name: 'Icon Atlas', id: 'icon-atlas', icon: 'lucide-smile-plus' };
 const NOTE_EXTENSION = 'md';
 const COLOR_SUFFIX = '-color';
 /** The views whose rows carry icons, by the name the app gives each view. */
@@ -165,7 +167,7 @@ export default class IconAtlasPlugin extends Plugin {
     try {
       stored = JSON.parse(await this.app.vault.adapter.read(`${this.app.vault.configDir}/plugins/${pluginId}/data.json`));
     } catch {
-      new Notice('Nothing to import: that plugin has no data in this vault.');
+      new BrandNotice(BRAND, 'warning', 'Nothing to import: that plugin has no data in this vault.');
       return;
     }
     const found: Imported =
@@ -177,7 +179,7 @@ export default class IconAtlasPlugin extends Plugin {
     this.settingTab.update();
     const withRules = rules === 0 ? '' : ` and ${rules.toLocaleString()} rules`;
     const skipped = found.skipped === 0 ? '' : ` ${found.skipped.toLocaleString()} had no counterpart here.`;
-    new Notice(`Imported ${added.toLocaleString()} icons${withRules}.${skipped}`);
+    new BrandNotice(BRAND, 'success', `Imported ${added.toLocaleString()} icons${withRules}.${skipped}`);
   }
 
   private async loadStored(): Promise<void> {
