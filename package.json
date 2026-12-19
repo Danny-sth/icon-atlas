@@ -1,6 +1,6 @@
 {
   "name": "icon-atlas",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "Curated icons for files and folders in Obsidian.",
   "main": "main.js",
   "scripts": {
