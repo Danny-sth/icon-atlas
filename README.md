@@ -118,6 +118,28 @@ folder above it, or the one a note there names for that folder.
 for a folder then the one a note inside names, then the first rule that matches, then the
 inherited icon of a folder, then the automatic one.
 
+```mermaid
+flowchart LR
+    subgraph sources ["Resolution Order (first match wins)"]
+        direction TB
+        s1["1. Note frontmatter<br/>icon / icon-color"] --> s2["2. Manual pick (data.json)<br/>picker or obsidian icon-atlas:set"]
+        s2 --> s3["3. Folder note property<br/>folder-icon / folder-icon-color"]
+        s3 --> s4["4. Ordered rules<br/>folder · glob/regex · #tag · property"]
+        s4 --> s5["5. Folder inheritance<br/>&amp; 6. Auto EN/RU name / file-type dictionary"]
+    end
+
+    subgraph assets ["Offline Icon Engine"]
+        packs["12 Bundled Packs (20,000+ icons)<br/>lazy-unpacked on first draw"]
+        custom["Vault Custom Icons Folder<br/>sanitized SVG &amp; raster images"]
+    end
+
+    subgraph ui ["Rendered Surfaces"]
+        targets["File Explorer · Note Title · Tabs<br/>Inline Links · Tags · Properties · Bookmarks"]
+    end
+
+    sources --> assets --> ui
+```
+
 **Tags and properties.** Right-click a tag in the Tags view and choose **Change icon**, or
 run the command **Change icon of a tag**. A tag nested under a tag with an icon takes that
 icon. For a property, run **Change icon of a property**; the icon shows in the properties of
