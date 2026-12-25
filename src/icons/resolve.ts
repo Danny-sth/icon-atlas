@@ -7,6 +7,8 @@ export interface IconSources {
   ofNote(path: string): IconChoice | null;
   /** The icon picked for exactly this path. */
   picked(path: string): IconChoice | undefined;
+  /** The icon a note directly inside the folder names for it. */
+  ofFolder(path: string): IconChoice | null;
   rules: readonly IconRule[];
   /** A file or a folder as the rules see it. */
   subject(path: string, isFolder: boolean): RuleSubject;
@@ -20,7 +22,8 @@ export interface IconSources {
 
 /**
  * The icon shown for a path. The more specific source wins: what the note itself says,
- * then what was picked for the path, then the first rule that matches, then the icon of
+ * then what was picked for the path, then what a note inside a folder says about the
+ * folder, then the first rule that matches, then the icon of
  * a folder above, then the automatic one. A source that names an icon which does not exist
  * is passed over, so a slip of the pen never leaves an item bare.
  */
@@ -32,6 +35,10 @@ export function resolveIcon(sources: IconSources, path: string, isFolder: boolea
   }
   const picked = sources.picked(path);
   if (picked && drawable(picked)) return picked;
+  if (isFolder) {
+    const named = sources.ofFolder(path);
+    if (named && drawable(named)) return named;
+  }
 
   if (sources.rules.length > 0) {
     const byRule = firstMatch(sources.rules, sources.subject(path, isFolder), drawable);
@@ -47,8 +54,11 @@ export function resolveIcon(sources: IconSources, path: string, isFolder: boolea
 
 function pickedAbove(sources: IconSources, path: string, drawable: (choice: IconChoice) => boolean): IconChoice | undefined {
   for (let slash = path.lastIndexOf('/'); slash !== -1; slash = path.lastIndexOf('/', slash - 1)) {
-    const picked = sources.picked(path.slice(0, slash));
+    const folder = path.slice(0, slash);
+    const picked = sources.picked(folder);
     if (picked && drawable(picked)) return picked;
+    const named = sources.ofFolder(folder);
+    if (named && drawable(named)) return named;
   }
   return undefined;
 }

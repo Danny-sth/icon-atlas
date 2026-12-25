@@ -7,6 +7,7 @@ function sources(over: Partial<IconSources> & { pickedAt?: Record<string, IconCh
   return {
     ofNote: () => null,
     picked: (path) => pickedAt[path],
+    ofFolder: () => null,
     rules: [],
     subject: (path, isFolder) => ({ path, isFolder, tags: [], properties: {} }),
     inherit: false,
@@ -42,6 +43,17 @@ describe('resolveIcon', () => {
     const asked: string[] = [];
     resolveIcon(sources({ ofNote: (path) => (asked.push(path), note) }), 'Daily', true);
     expect(asked).toEqual([]);
+  });
+
+  it('takes the icon a note inside names for the folder, after the pick and before the rules', () => {
+    const named = { icon: 'a:named' };
+    const rules = [{ kind: 'name' as const, pattern: 'Daily', target: 'all' as const, choice: ruled }];
+    const all = sources({ ofFolder: (path) => (path === 'Daily' ? named : null), pickedAt: { Daily: picked }, rules });
+    expect(resolveIcon(all, 'Daily', true)).toBe(picked);
+    expect(resolveIcon({ ...all, picked: () => undefined }, 'Daily', true)).toBe(named);
+    expect(resolveIcon({ ...all, picked: () => undefined, exists: (icon) => icon !== 'a:named' }, 'Daily', true)).toBe(ruled);
+    expect(resolveIcon({ ...all, picked: () => undefined, rules: [], inherit: true }, 'Daily/a.png', false)).toBe(named);
+    expect(resolveIcon({ ...all, picked: () => undefined, rules: [] }, 'Daily/a.png', false)).toBeNull();
   });
 
   it('does not build a rule subject when there are no rules', () => {

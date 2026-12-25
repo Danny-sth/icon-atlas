@@ -89,7 +89,7 @@ export class IconAtlasSettingTab extends PluginSettingTab {
         items: [
           {
             name: 'Icon property',
-            desc: 'A note can name its own icon in this property, as in “tabler/book”, and its color in the property of the same name ending in “-color”. Leave empty to not read notes.',
+            desc: 'A note can name its own icon in this property, as in “tabler/book”, and its color in the property of the same name ending in “-color”. With “folder-” in front, the property names the icon of the folder the note is in. Leave empty to not read notes.',
             aliases: ['frontmatter', 'yaml'],
             control: { type: 'text', key: 'property', placeholder: 'icon' },
           },

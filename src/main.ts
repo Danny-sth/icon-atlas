@@ -1,6 +1,7 @@
-import { debounce, getAllTags, MarkdownView, Menu, Plugin, TFile, TFolder, type TAbstractFile } from 'obsidian';
+import { debounce, getAllTags, MarkdownView, Menu, normalizePath, Plugin, TFile, TFolder, type TAbstractFile } from 'obsidian';
 import { AUTO_EXTENSIONS, AUTO_FILE_NAMES, AUTO_FOLDERS, AUTO_PACK } from './generated/auto';
 import { PACK_DATA, PACK_INFO, PACK_NAMES } from './generated/packs';
+import { removeCommand, searchCommand, setCommand, type CliHost } from './cli';
 import { autoFileIcon, autoFolderIcon, type AutoTables } from './icons/auto';
 import { CustomIcons } from './icons/CustomIcons';
 import { IconCatalog } from './icons/IconCatalog';
@@ -36,6 +37,8 @@ const AUTO_TABLES: AutoTables = {
 const BRAND: NoticeBrand = { name: 'Icon Atlas', id: 'icon-atlas', icon: 'lucide-smile-plus' };
 const NOTE_EXTENSION = 'md';
 const COLOR_SUFFIX = '-color';
+/** Put before the name of the icon property, it names the icon of the folder the note is in. */
+const FOLDER_PREFIX = 'folder-';
 /** The views whose rows carry icons, by the name the app gives each view. */
 const VIEW = { explorer: 'file-explorer', tags: 'tag', properties: 'all-properties', bookmarks: 'bookmarks' } as const;
 const NOTE_PROPERTIES_SELECTOR = '.metadata-container';
@@ -61,12 +64,15 @@ export default class IconAtlasPlugin extends Plugin {
   /** Grows with every change that can alter an icon; link decorations compare it to know they are stale. */
   private revision = 0;
   private bookmarks: Map<string, BookmarkTarget> | null = null;
+  /** The icons that notes name for their folders, looked up once per refresh. */
+  private readonly folderIcons = new Map<string, IconChoice | null>();
   private readonly tagViews = new WeakSet<HTMLElement>();
 
   /** The sources of an icon that do not change with the settings. */
   private readonly lookups: Omit<IconSources, 'rules' | 'inherit'> = {
     ofNote: (path) => this.noteIcon(path),
     picked: (path) => this.store.get(path),
+    ofFolder: (path) => this.folderIcon(path),
     subject: (path, isFolder) => {
       const cache = !isFolder && needsNoteFacts(this.data.rules) ? this.app.metadataCache.getCache(path) : null;
       return {
@@ -118,6 +124,7 @@ export default class IconAtlasPlugin extends Plugin {
     this.settingTab = new IconAtlasSettingTab(this.app, this);
     this.addSettingTab(this.settingTab);
     this.addCommands();
+    this.addCliCommands();
     this.registerEvents();
     // Switched on in a running app, the plugin finds notes already rendered without it.
     const lateStart = this.app.workspace.layoutReady;
@@ -211,6 +218,43 @@ export default class IconAtlasPlugin extends Plugin {
     });
   }
 
+  /** Commands for the app's command line, which is how an AI agent or a script on this computer sets icons. */
+  private addCliCommands(): void {
+    const host: CliHost = {
+      packs: () => this.catalog.packs().map((pack) => pack.id).filter((id) => !this.data.disabledPacks.includes(id)),
+      namesOf: (pack) => this.catalog.namesOf(pack),
+      exists: (icon) => this.catalog.has(icon),
+      apply: async (path, choice) => {
+        const file = this.app.vault.getAbstractFileByPath(normalizePath(path));
+        if (!file) return false;
+        await this.apply([file], choice);
+        return true;
+      },
+    };
+    const path = { value: '<path>', description: 'Path of a file or a folder in the vault', required: true };
+    this.registerCliHandler(
+      'icon-atlas:search',
+      'Find icons by words of their names',
+      {
+        query: { value: '<words>', description: 'Words of the name, in English', required: true },
+        pack: { value: '<pack>', description: 'Only this pack, such as tabler' },
+        limit: { value: '<number>', description: 'How many to list (default: 50)' },
+      },
+      (params) => searchCommand(host, params),
+    );
+    this.registerCliHandler(
+      'icon-atlas:set',
+      'Set the icon of a file or a folder',
+      {
+        path,
+        icon: { value: '<pack/name>', description: 'An icon as the search lists it, or an emoji', required: true },
+        color: { value: '<color>', description: 'A theme color such as blue, or a value like #7c3aed' },
+      },
+      (params) => setCommand(host, params),
+    );
+    this.registerCliHandler('icon-atlas:remove', 'Remove the icon of a file or a folder', { path }, (params) => removeCommand(host, params));
+  }
+
   private registerEvents(): void {
     const { workspace, vault, metadataCache } = this.app;
     const redraw = debounce(() => this.refresh(), SETTLE_MS, true);
@@ -237,6 +281,8 @@ export default class IconAtlasPlugin extends Plugin {
       vault.on('delete', (file) => {
         if (this.store.delete(file.path)) void this.saveData(this.data);
         onFolderChange(file.path);
+        // The note may have named the icon of its folder.
+        redraw();
       }),
     );
     this.registerEvent(vault.on('create', (file) => onFolderChange(file.path)));
@@ -269,6 +315,7 @@ export default class IconAtlasPlugin extends Plugin {
   private refresh(): void {
     this.revision++;
     this.bookmarks = null;
+    this.folderIcons.clear();
     for (const decorator of Object.values(this.rows)) decorator.refresh();
     this.tabs.refresh();
     this.titles.refresh();
@@ -285,8 +332,32 @@ export default class IconAtlasPlugin extends Plugin {
 
   /** The icon a note names in its own properties. */
   private noteIcon(path: string): IconChoice | null {
-    const property = this.data.property;
-    if (property === '' || !path.endsWith('.' + NOTE_EXTENSION)) return null;
+    return this.iconInNote(path, this.data.property);
+  }
+
+  /** The icon a note directly inside the folder names for it. Of several such notes the first by path counts. */
+  private folderIcon(path: string): IconChoice | null {
+    let choice = this.folderIcons.get(path);
+    if (choice === undefined) {
+      choice = this.findFolderIcon(path);
+      this.folderIcons.set(path, choice);
+    }
+    return choice;
+  }
+
+  private findFolderIcon(path: string): IconChoice | null {
+    if (this.data.property === '') return null;
+    let first: { path: string; choice: IconChoice } | null = null;
+    for (const child of this.app.vault.getFolderByPath(path)?.children ?? []) {
+      if (first !== null && child.path > first.path) continue;
+      const choice = this.iconInNote(child.path, FOLDER_PREFIX + this.data.property);
+      if (choice && this.catalog.has(choice.icon)) first = { path: child.path, choice };
+    }
+    return first?.choice ?? null;
+  }
+
+  private iconInNote(path: string, property: string): IconChoice | null {
+    if (this.data.property === '' || !path.endsWith('.' + NOTE_EXTENSION)) return null;
     const frontmatter = this.app.metadataCache.getCache(path)?.frontmatter;
     return frontmatter ? parseChoice(frontmatter[property], frontmatter[property + COLOR_SUFFIX]) : null;
   }

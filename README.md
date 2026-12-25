@@ -17,6 +17,9 @@ pick yourself, with a color if you like. Everything is bundled: no downloads, no
 - **One search across every pack.** Type a word, see every matching icon from all packs.
 - **An icon that lives in the note.** A note can name its icon in a property
   (`icon: tabler/book`), so the icon travels with the note and syncs with it.
+- **Ready for AI agents.** An agent sets icons by writing a property into a note, for the note
+  or for its folder, or through Obsidian's command line, with a search over all the names.
+  [How](#for-ai-agents).
 - **Icons where the note is mentioned.** The icon of a note shows above its title, in its
   tab, and in front of every link that leads to it.
 - **Rules.** Give an icon to everything in a folder, to every name that fits a pattern, or to
@@ -92,6 +95,10 @@ properties for you, switch on **Save picked icons to the note** in the settings.
 the property can be changed there too. A name that no pack has is passed over, and the note
 gets the icon it would have had without the property.
 
+**The icon of a folder in a note.** The property `folder-icon` in any note directly inside a
+folder names the icon of that folder, with `folder-icon-color` for its color. An icon you pick
+for the folder yourself wins over it. If several notes name one, the first by name counts.
+
 **Rules.** In the settings, under **Rules**, add a rule and choose what it looks at:
 
 | A rule for | Example | Gets the icon |
@@ -103,12 +110,13 @@ gets the icon it would have had without the property.
 
 Rules are tried from the top; drag them to reorder. With **Inherit the icon of a folder**
 switched on, a file without an icon of its own takes the icon you picked for the nearest
-folder above it.
+folder above it, or the one a note there names for that folder.
 
 ![The list of rules in the settings](docs/screenshots/rules.png)
 
 **Which icon wins.** The icon a note names in its properties, then the icon you picked,
-then the first rule that matches, then the inherited icon of a folder, then the automatic one.
+for a folder then the one a note inside names, then the first rule that matches, then the
+inherited icon of a folder, then the automatic one.
 
 **Tags and properties.** Right-click a tag in the Tags view and choose **Change icon**, or
 run the command **Change icon of a tag**. A tag nested under a tag with an icon takes that
@@ -126,6 +134,36 @@ counterpart and is left out. Iconic: icons of files, folders, tags and propertie
 The import adds to what you have here and never replaces an icon you already picked, so it is
 safe to run twice. The message at the end says how many icons had no counterpart. Afterwards
 disable the other plugin and restart Obsidian, or its icons stay on screen next to these.
+
+## For AI agents
+
+**By writing notes.** Works for any agent that can edit the vault, also where Obsidian is not
+running, for example over the MCP server of
+[Cipher Sync](https://github.com/Danny-sth/cipher-sync):
+
+```yaml
+---
+icon: tabler/book          # this note
+icon-color: blue
+folder-icon: ph/books-fill # the folder this note is in
+folder-icon-color: orange
+---
+```
+
+All bundled names are listed in [docs/icon-names.txt](docs/icon-names.txt), one a line, as the
+properties take them. Icons of [Lucide](https://lucide.dev/icons) are written `lucide/name`;
+an emoji is written as itself.
+
+**Through the command line.** With Obsidian running on the same computer and its
+[command line interface](https://help.obsidian.md/cli) switched on:
+
+```bash
+obsidian icon-atlas:search query="open book" limit=10
+obsidian icon-atlas:set path="Projects" icon=tabler/book color=blue
+obsidian icon-atlas:remove path="Projects"
+```
+
+The path is that of a file or a folder in the vault; a note is given with its `.md`.
 
 ## Installing
 

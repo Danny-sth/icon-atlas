@@ -3,6 +3,7 @@
  *   packs.js  every pack as deflated Iconify JSON, base64-encoded, plus its facts and
  *             the list of its icon names, which the picker needs before any drawing
  *   auto.js   the folder-name and file-name tables for automatic icons
+ * and docs/icon-names.txt, the names of all bundled icons, which is committed.
  *
  * The types of both files are declared by hand in the .d.ts files next to them, which
  * are committed: the code type-checks before anything is generated.
@@ -19,7 +20,9 @@ import { AUTO_PACK, PACKS, RUSSIAN_FOLDERS, VAULT_FOLDERS } from './packs.mjs';
 
 const require = createRequire(import.meta.url);
 const OPEN_SUFFIX = '-open';
-const outDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'generated');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const outDir = join(root, 'src', 'generated');
+const namesFile = join(root, 'docs', 'icon-names.txt');
 
 function sortKeys(record) {
   return Object.fromEntries(Object.keys(record).sort().map((key) => [key, record[key]]));
@@ -60,6 +63,7 @@ function buildPack(pack) {
     json,
     data: pack64(JSON.stringify(json)),
     names: pack64(names.join('\n')),
+    nameList: names,
     info: {
       id: pack.id,
       name: pack.name,
@@ -124,6 +128,9 @@ writeFileSync(
       .map(([name, table]) => `export const AUTO_${name.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()} = ${JSON.stringify(table)};\n`)
       .join('\n'),
 );
+
+// The names for those who look for an icon without the plugin at hand, such as an AI agent that only writes notes.
+writeFileSync(namesFile, built.flatMap((pack) => pack.nameList.map((name) => `${pack.info.id}/${name}\n`)).join(''));
 
 for (const pack of built) {
   console.log(`${pack.info.name.padEnd(14)} ${String(pack.info.count).padStart(5)} icons  ${(pack.data.length / 1024).toFixed(0).padStart(5)} KiB`);
